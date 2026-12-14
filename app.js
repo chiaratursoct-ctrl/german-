@@ -14,13 +14,13 @@ function conj(v){if(IRR[v])return{f:IRR[v],note:'Forma irregolare da tabella int
  else{const s=v.slice(0,-2),e=/[td]$|[^aeiouäöüyhlrmn][mn]$/.test(s)?'e':'',du=/[sßxz]$/.test(s)?s+'t':s+e+'st';f=[s+'e',du,s+e+'t',v,s+e+'t',v]}
  return{f,note:'Verbo regolare: radice + -e, -st, -t, -en, -t, -en (regola generale — non dal tuo documento).'}}
 const nz=s=>s.trim().replace(/\s+/g,' ').replace(/[.!?]+$/,''),fold=s=>s.replace(/[äöüßÄÖÜ]/g,c=>({ä:'ae',ö:'oe',ü:'ue',ß:'ss',Ä:'Ae',Ö:'Oe',Ü:'Ue'}[c]));
-const check=(ex,v)=>{v=nz(v);return ex.accepted.some(a=>{a=nz(a);const l=x=>ex.cs?x:x.toLowerCase();return l(v)===l(a)||l(fold(v))===l(fold(a))})};
+const check=(ex,v)=>{const N=ex.sent?x=>nz(x).replace(/[,;:]/g,'').replace(/\s+/g,' '):nz;v=N(v);return ex.accepted.some(a=>{a=N(a);const l=x=>ex.cs?x:x.toLowerCase();return l(v)===l(a)||l(fold(v))===l(fold(a))})};
 async function record(it,fam,res){const k=it.id+fam;const s=(await db.state.get(k))||{k,itemId:it.id,box:1,first:0,second:0,wrong:0,lapses:0,level:0,streak:0};
  if(res===1){s.first++;s.box=Math.min(5,s.box+1);if(++s.streak>=2){s.level=Math.min(2,s.level+1);s.streak=0}s.due=addDays(INT[s.box])}
  else if(res===2){s.second++;s.streak=0;s.due=addDays(1)}
  else{s.wrong++;s.lapses++;s.box=1;s.streak=0;s.level=Math.max(0,s.level-1);s.due=today()}
  s.last=today();await db.state.put(s);await db.log.add({date:today(),itemId:it.id,fam,res})}
-function mk(it,st,pool){const lv=st?.level||0,word=it.de.replace(/^(der|die|das) /,'');
+function mk(it,st,pool,force){const lv=force==='mc'?0:force==='type'?1:st?.level||0,word=it.de.replace(/^(der|die|das) /,'');
  const b={it,fam:'',accepted:[it.de,...it.alt],answer:it.de,img:it.img,cs:it.kind==='noun',say:it.de,
   expl:it.kind==='noun'?`${it.de} è ${GEN[it.article]}${it.plural?'; plurale: '+it.plural:''}.`:it.ex?`Esempio: ${it.ex.de} — ${it.ex.it}`:''};
  if(it.kind==='noun'&&lv===0&&Math.random()<.5)return{...b,type:'mc',label:"Scegli l'articolo",prompt:`___ ${word}`,sub:it.it,choices:['der','die','das'],accepted:[it.article],answer:it.article,hint:`Capitolo: ${it.chapter}`,cs:true};
@@ -30,13 +30,29 @@ function mk(it,st,pool){const lv=st?.level||0,word=it.de.replace(/^(der|die|das)
 function mkConj(it){const c=conj(it.de);if(!c)return null;const p=Math.floor(Math.random()*6),a=c.f[p];
  return{it,fam:'c',type:'type',label:'Coniuga al presente',prompt:`${p===2?['er','sie','es'][Math.floor(Math.random()*3)]:p===5?'sie':PR[p]} ____`,sub:`${it.de} — ${it.it}`,accepted:[a],answer:a,cs:false,say:`${PR[p].split('/')[0]} ${a}`,hint:`Inizia con «${a[0]}» · ${a.length} caratteri`,expl:c.note,badge:'non dal tuo documento'}}
 const pri=(s,t)=>Math.max(0,(new Date(t)-new Date(s.due))/864e5)+3*s.lapses;
+const FAM={blank:'b',conj:'c',sent:'s'};
+const sentOf=i=>{let s=null;if(i.kind==='phrase'&&/[.?!]$/.test(i.de))s={de:i.de,it:i.it};else if(i.ex){const m=i.ex.de.match(/^(.*?)\s*\((.*)\)\s*$/);s=m?{de:m[1],it:m[2]}:{de:i.ex.de,it:i.ex.it}}return s&&s.de.split(' ').length>=3?s:null};
+function mkBlank(it){const s=sentOf(it);if(!s)return null;const ws=s.de.split(' '),c=ws.map((w,i)=>[w.replace(/[.,?!;:]/g,''),i]).filter(([w])=>w.length>=3&&!/\d/.test(w));if(!c.length)return null;
+ const [w,i]=(c.filter(x=>x[1]>0).length?shuffle(c.filter(x=>x[1]>0)):shuffle(c))[0];ws[i]=ws[i].replace(w,'____');
+ return{it,fam:'b',type:'type',label:'Completa la frase',prompt:ws.join(' '),sub:s.it,accepted:[w],answer:w,cs:i>0&&/^[A-ZÄÖÜ]/.test(w),say:s.de,hint:`Inizia con «${w[0]}» · ${w.length} lettere`,expl:`${s.de} — ${s.it}`}}
+function mkSent(it){const s=sentOf(it);if(!s)return null;const alts=[s.de,...(it.kind==='phrase'?it.alt:[])],ws=s.de.replace(/[.?!]$/,'').split(' ');
+ const acc=alts.flatMap(a=>[a,a.charAt(0).toLowerCase()+a.slice(1)]);
+ return{it,fam:'s',type:'type',sent:true,label:'Traduci la frase in tedesco',prompt:s.it,accepted:acc,answer:s.de,cs:true,say:s.de,hint:`Inizia con «${ws[0]}» · ${ws.length} parole`,expl:'Questa è la traduzione salvata nel tuo documento.'}}
 async function build(o={}){const items=await db.items.toArray(),sts=Object.fromEntries((await db.state.toArray()).map(s=>[s.k,s]));
- const pool=items.filter(i=>(!o.chapter||i.chapter===o.chapter)&&(!o.kind||i.kind===o.kind)),t=today(),n=o.n||30;
- let due=pool.filter(i=>sts[i.id]&&(o.errors?sts[i.id].lapses>0:sts[i.id].due<=t)).sort((a,b)=>pri(sts[b.id],t)-pri(sts[a.id],t));
- let fresh=o.errors?[]:shuffle(pool.filter(i=>!sts[i.id])).slice(0,o.chapter?n:10);
+ const et=o.etype||'all',fam=FAM[et]||'',t=today(),n=o.n||30,S=i=>sts[i.id+fam],ext=o.chapter||et!=='all';
+ const pool=items.filter(i=>(!o.chapter||i.chapter===o.chapter)&&(!o.kind||i.kind===o.kind));
+ const elig=et==='blank'||et==='sent'?pool.filter(sentOf):et==='conj'?pool.filter(i=>i.kind==='verb'&&conj(i.de)):pool;
+ const due=elig.filter(i=>S(i)&&(o.errors?S(i).lapses>0:S(i).due<=t)).sort((a,b)=>pri(S(b),t)-pri(S(a),t));
+ const fresh=o.errors?[]:shuffle(elig.filter(i=>!S(i))).slice(0,ext?n:10);
  let sel=[...due.slice(0,n-Math.min(fresh.length,10)),...fresh].slice(0,n);
- if(o.chapter&&sel.length<n)sel=[...sel,...shuffle(pool.filter(i=>!sel.includes(i))).slice(0,n-sel.length)];
- const ex=[];for(const i of sel){ex.push(mk(i,sts[i.id],items));if(i.kind==='verb'&&Math.random()<.6){const c=mkConj(i);if(c)ex.push(c)}}
+ if(ext&&!o.errors&&sel.length<n)sel=[...sel,...shuffle(elig.filter(i=>!sel.includes(i))).slice(0,n-sel.length)];
+ const ex=[];for(const i of sel){
+  if(et==='blank'){const b=mkBlank(i);b&&ex.push(b);continue}
+  if(et==='conj'){const c=mkConj(i);c&&ex.push(c);continue}
+  if(et==='sent'){const b=mkSent(i);b&&ex.push(b);continue}
+  if(et==='all'&&sentOf(i)){const r=Math.random(),b=r<.15?mkBlank(i):r<.27?mkSent(i):null;if(b){ex.push(b);continue}}
+  ex.push(mk(i,sts[i.id],items,et==='all'?'':et));
+  if(et==='all'&&i.kind==='verb'&&Math.random()<.6){const c=mkConj(i);if(c)ex.push(c)}}
  return shuffle(ex)}
 function runner(list,title){let sc=[0,0,0];const show=i=>{
  if(i>=list.length)return app.innerHTML=`<h1>Sessione conclusa</h1><div class=card>Al primo tentativo: <b>${sc[1]}</b><br>Al secondo tentativo (da ripassare): <b>${sc[2]}</b><br>Da rivedere: <b>${sc[0]}</b></div><button class="b" id=h>Torna a Oggi</button>`,h.onclick=()=>go('oggi');
@@ -60,8 +76,8 @@ async function oggi(){const items=await db.items.toArray(),sts=await db.state.to
  :`<div class=card>Non ci sono ancora contenuti. Vai su <b>Contenuti</b> e importa il tuo documento Word.</div>`);
  if(items.length)go_.onclick=async()=>{const l=await build({});l.length?runner(l):alert('Niente da ripassare oggi.')}}
 async function esercizi(){const items=await db.items.toArray(),chs=[...new Set(items.map(i=>i.chapter))];
- app.innerHTML=`<h1>Esercizi</h1><div class=card><h2>Capitolo</h2><select id=c><option value="">Tutti i capitoli (misto)</option>${chs.map(c=>`<option>${esc(c)}</option>`).join('')}</select><h2>Tipo</h2><select id=k><option value="">Misto</option><option value=noun>Sostantivi</option><option value=verb>Verbi</option><option value=phrase>Frasi</option><option value=word>Parole</option></select></div><button class=b id=s>Inizia</button><button class="b alt" id=e>Ripassa solo gli errori</button>`;
- const go2=errors=>async()=>{const l=await build({chapter:c.value,kind:k.value,errors,n:20});l.length?runner(l):alert('Nessun esercizio disponibile con questi filtri.')};s.onclick=go2(false);e.onclick=go2(true)}
+ app.innerHTML=`<h1>Esercizi</h1><div class=card><h2>Capitolo</h2><select id=c><option value="">Tutti i capitoli (misto)</option>${chs.map(c=>`<option>${esc(c)}</option>`).join('')}</select><h2>Tipo di esercizio</h2><select id=ty><option value=all>Tutti (adattivo)</option><option value=mc>Risposta multipla</option><option value=blank>Completa la frase</option><option value=type>Traduzione di parole (italiano → tedesco)</option><option value=sent>Traduzione di frasi intere (italiano → tedesco)</option><option value=conj>Coniugazione dei verbi</option></select><h2>Contenuto</h2><select id=k><option value="">Misto</option><option value=noun>Sostantivi</option><option value=verb>Verbi</option><option value=phrase>Frasi</option><option value=word>Parole</option></select></div><button class=b id=s>Inizia</button><button class="b alt" id=e>Ripassa solo gli errori</button>`;
+ const go2=errors=>async()=>{const l=await build({chapter:c.value,kind:k.value,etype:ty.value,errors,n:20});l.length?runner(l):alert('Nessun esercizio disponibile con questi filtri.')};s.onclick=go2(false);e.onclick=go2(true)}
 async function contenuti(){const items=await db.items.orderBy('id').toArray();
  app.innerHTML=`<h1>Contenuti</h1><button class=b id=imp>Importa documento Word (.docx)</button><input type=file id=f accept=".docx" hidden><button class="b alt" id=add>Aggiungi voce a mano</button><input id=q placeholder="Cerca"><div id=l></div>`;
  const draw=()=>{const t=q.value.toLowerCase(),cur={};l.innerHTML=items.filter(i=>!t||(i.de+i.it).toLowerCase().includes(t)).map(i=>{let h='';if(cur.c!==i.chapter+i.section){cur.c=i.chapter+i.section;h=`<h2>${esc(i.chapter)} › ${esc(i.section)}</h2>`}return h+`<div class=card data-id=${i.id}><span class=de style="font-size:20px">${esc(i.de)}</span><br><span class=it>${esc(i.it)}</span></div>`}).join('')||'<div class=it>Nessuna voce.</div>';
