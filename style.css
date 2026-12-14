@@ -1,0 +1,16 @@
+:root{--g:#7fa88a;--gd:#44705a;--cream:#faf5e8;--w:#fff;--ink:#26332b;--mut:#6f7c73;--err:#b0624e;--ok:#e3efe6;--line:#e6dfcc}
+*{box-sizing:border-box}html,body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif}
+#app{padding:16px 16px 96px;max-width:640px;margin:auto;padding-top:calc(16px + env(safe-area-inset-top))}
+#nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--w);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;border:0;background:none;padding:14px 2px;font-size:13px;color:var(--mut)}#nav .on{color:var(--gd);font-weight:600}
+h1{font:600 28px "New York",Georgia,serif;margin:4px 0 14px}h2{font-size:15px;color:var(--mut);font-weight:600;margin:20px 0 8px}
+.card{background:var(--w);border-radius:22px;padding:18px;margin:0 0 12px;border:1px solid var(--line)}
+button,select,input{font:inherit}button.b,select,input[type=text],input:not([type]){min-height:52px;border-radius:16px;border:1px solid var(--line);padding:0 16px;width:100%;background:var(--w);color:var(--ink)}
+button.b{background:var(--g);color:#fff;border:0;font-weight:600;margin:6px 0}button.b.alt{background:var(--w);color:var(--gd);border:1px solid var(--g)}
+button.ghost{background:none;border:0;color:var(--gd);font-size:16px;padding:8px 0}
+.de{font:600 26px "New York",Georgia,serif}.it{color:var(--mut)}.top{display:flex;justify-content:space-between;color:var(--mut)}
+.ch{display:block;width:100%;text-align:left;min-height:52px;margin:8px 0;border:1px solid var(--line);border-radius:16px;background:var(--w);padding:12px 16px;font:600 20px "New York",Georgia,serif;color:var(--ink)}.ch:disabled{opacity:.45}
+.fb{min-height:24px;margin:10px 0;color:var(--mut)}.fb.ok{color:var(--gd)}.fb.no{color:var(--err)}
+img.ph{max-width:100%;max-height:180px;border-radius:14px;display:block;margin:8px 0}
+.tag{display:inline-block;font-size:12px;background:var(--ok);color:var(--gd);border-radius:10px;padding:2px 9px;margin:2px 4px 2px 0}.tag.w{background:#f6e6dc;color:var(--err)}
+.row{display:flex;gap:8px;align-items:center}.row input[type=checkbox]{width:24px;height:24px;flex:none}table{border-collapse:collapse}td{padding:4px 12px 4px 0}
