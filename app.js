@@ -68,7 +68,7 @@ function runner(list,title){let sc=[0,0,0];const show=i=>{
  const handle=(v,btn)=>{if(done||!v)return;if(check(ex,v))return finish(att===1?1:2);
   if(att===1){att=2;fb.className='fb no';fb.textContent='Non ancora. Indizio: '+ex.hint;if(btn)btn.disabled=true;else a.focus()}else finish(0)};
  app.querySelectorAll('button.ch').forEach(b=>b.onclick=()=>handle(b.dataset.v,b));
- if(ex.type==='type'){ok.onclick=()=>handle(a.value);a.onkeydown=e=>e.key==='Enter'&&handle(a.value);a.focus()}};show(0)}
+ if(ex.type==='type'){ok.onclick=()=>handle(a.value);a.onkeydown=e=>{if(e.key==='Enter')handle(a.value)};a.focus()}};show(0)}
 async function oggi(){const items=await db.items.toArray(),sts=await db.state.toArray(),t=today(),m=Object.fromEntries(items.map(i=>[i.id,i]));
  const due=sts.filter(s=>s.due<=t).length,fresh=items.filter(i=>!sts.some(s=>s.itemId===i.id)).length,weak=sts.filter(s=>s.lapses>0).sort((a,b)=>b.lapses-a.lapses).slice(0,6);
  app.innerHTML=`<h1>Oggi</h1>`+(items.length?`<div class=card>Da ripassare: <b>${due}</b><br>Nuove voci: <b>${fresh}</b><br><span class=it>Sessione di circa 15 minuti: errori, vocaboli, verbi.</span></div><button class=b id=go_>Inizia la sessione</button>
