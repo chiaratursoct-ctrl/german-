@@ -70,9 +70,12 @@ async function contenuti(){const items=await db.items.orderBy('id').toArray();
  q.oninput=draw;draw();imp.onclick=()=>f.click();
  add.onclick=async()=>{const de=prompt('Tedesco (con articolo per i sostantivi)');if(!de)return;const it=prompt('Italiano');if(!it)return;const ch=prompt('Capitolo','Aggiunte manuali');const it2=mkItem(de,it,{chapter:ch||'Aggiunte manuali',section:'Manuale',order:9e6});
   if(await db.items.where('key').equals(it2.key).count()&&!confirm('Esiste già una voce uguale. Aggiungere comunque?'))return;await db.items.add(it2);contenuti()};
- f.onchange=async()=>{if(!f.files[0])return;app.innerHTML='<h1>Importazione…</h1><div class=card>Lettura del documento e delle foto.</div>';
-  const r=await mammoth.convertToHtml({arrayBuffer:await f.files[0].arrayBuffer()},{convertImage:mammoth.images.imgElement(i=>i.read('base64').then(b=>({src:`data:${i.contentType};base64,${b}`})))});
-  review(parseHtml(new DOMParser().parseFromString(r.value,'text/html')))}}
+ f.onchange=async()=>{if(!f.files[0])return;let s=0;app.innerHTML='<h1>Importazione in corso</h1><div class=card id=pg></div>';
+  const tick=setInterval(()=>{s++;pg.innerHTML=`Lettura del documento e delle foto: <b>${s} s</b><br><span class=it>Può richiedere fino a un minuto. Tieni lo schermo acceso.</span>`},1000);
+  try{const r=await mammoth.convertToHtml({arrayBuffer:await f.files[0].arrayBuffer()},{convertImage:mammoth.images.imgElement(i=>i.read('base64').then(b=>({src:`data:${i.contentType};base64,${b}`})))});
+   clearInterval(tick);const rows=parseHtml(new DOMParser().parseFromString(r.value,'text/html'));
+   if(!rows.length)throw new Error('Nessuna voce riconosciuta nel documento.');review(rows)}
+  catch(e){clearInterval(tick);app.innerHTML=`<h1>Importazione non riuscita</h1><div class=card>${esc(e.message||e)}</div><button class=b id=bk>Torna ai contenuti</button>`;bk.onclick=()=>go('contenuti')}}}
 async function review(rows){const have=new Set((await db.items.toArray()).map(i=>i.key));rows.forEach(r=>{if(have.has(r.key))r.dup='Già presente nell’app'});
  app.innerHTML=`<h1>Revisione</h1><div class=card>${rows.length} voci trovate. Controlla, correggi e deseleziona ciò che non vuoi. Le voci già presenti sono deselezionate: nulla viene sovrascritto.</div><button class=b id=sv>Salva voci selezionate</button><div id=l></div>`;
  let cur='';l.innerHTML=rows.map((r,i)=>{let h='';if(cur!==r.chapter+r.section){cur=r.chapter+r.section;h=`<h2>${esc(r.chapter)} › ${esc(r.section)}</h2>`}
@@ -90,3 +93,5 @@ async function backup(){app.innerHTML=`<h1>Backup</h1><div class=card>Esporta un
 const V={oggi,esercizi,contenuti,verbi,backup},T=[['oggi','Oggi'],['esercizi','Esercizi'],['contenuti','Contenuti'],['verbi','Verbi'],['backup','Backup']];
 function go(n){nav.innerHTML=T.map(([k,l])=>`<button class="${k===n?'on':''}" data-k=${k}>${l}</button>`).join('');nav.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.k));V[n]();window.scrollTo(0,0)}
 go('oggi');if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+
+window.addEventListener('error',e=>{const d=document.createElement('div');d.className='card';d.textContent='Errore: '+e.message;app.prepend(d)});
